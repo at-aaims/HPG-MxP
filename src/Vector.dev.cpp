@@ -823,10 +823,14 @@ namespace {
         sums[threadIdx.x] = sum;
         __syncthreads();
         for (int stride = blockDim.x / 2; stride > 0; stride /= 2) {
-            if (threadIdx.x < stride) sums[threadIdx.x] += sums[threadIdx.x + stride];
+            if (threadIdx.x < stride) {
+                sums[threadIdx.x] += sums[threadIdx.x + stride];
+            }
             __syncthreads();
         }
-        if (threadIdx.x == 0) partial[blockIdx.x] = sums[0];
+        if (threadIdx.x == 0) {
+            partial[blockIdx.x] = sums[0];
+        }
     }
 
     /// Sums the partial sums into partial[0].
@@ -836,10 +840,14 @@ namespace {
         sums[threadIdx.x] = threadIdx.x < num_partials ? partial[threadIdx.x] : 0.0f;
         __syncthreads();
         for (int stride = blockDim.x / 2; stride > 0; stride /= 2) {
-            if (threadIdx.x < stride) sums[threadIdx.x] += sums[threadIdx.x + stride];
+            if (threadIdx.x < stride) {
+                sums[threadIdx.x] += sums[threadIdx.x + stride];
+            }
             __syncthreads();
         }
-        if (threadIdx.x == 0) partial[0] = sums[0];
+        if (threadIdx.x == 0) {
+            partial[0] = sums[0];
+        }
     }
 } // namespace
 
