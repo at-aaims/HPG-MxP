@@ -551,9 +551,9 @@ int ComputeSPMV_ell(const SparseMatrix_type& A, Vector_type& x, Vector_type& y)
     using local_scalar_t      = typename SparseMatrix_type::local_scalar_type;
     using halo_scalar_t       = typename SparseMatrix_type::halo_scalar_type;
     using matrix_vec_scalar_t = typename SparseMatrix_type::vec_scalar_type;
-    using vev_scalar_t        = typename Vector_type::scalar_type;
+    using vec_scalar_t        = typename Vector_type::scalar_type;
     auto elldata              = static_cast<const EllOptData<local_scalar_t, halo_scalar_t, matrix_vec_scalar_t>*>(A.optimizationData);
-    ell_spmv<local_scalar_t, halo_scalar_t, vev_scalar_t>(elldata->mat.get(), &x, &y);
+    ell_spmv<local_scalar_t, halo_scalar_t, vec_scalar_t>(elldata->mat.get(), &x, &y);
 
     HPGMP_RANGE_POP(__FUNCTION__);
 
