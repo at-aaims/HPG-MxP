@@ -25,6 +25,7 @@ DistMatrixBase::DistMatrixBase(const SparseMatrix<local_scalar_t, halo_scalar_t,
       ind_offsets_{A.offsets},
       // Sized for double because a matrix can be used with vectors wider than its vec_scalar_t.
       // The extra memory is small because the buffers only hold the entries sent to other ranks.
+      // TODO: optimize this in case memory becomes a constraint.
       sendBuffer_{dctx_->pinned_host_alloc(totalToBeSent_ * sizeof(double))},
       d_sendBuffer_{dctx_->device_alloc(totalToBeSent_ * sizeof(double))}
 {

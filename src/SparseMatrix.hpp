@@ -40,7 +40,13 @@ using GlobalToLocalMap = std::unordered_map< global_int_t, local_int_t >;
 #include <mpi.h>
 #endif
 
-// halo_scalar_t is the type of the off-process nonzeros and vec_scalar_t is the type of the multigrid vectors and send buffers.
+/**
+ * Traditional (CSR-type) HPG-MxP matrix format.
+ *
+ * @tparam local_scalar_t  The type of the local matrix nonzeros.
+ * @tparam halo_scalar_t  The type of the off-process nonzeros.
+ * @tparam vec_scalar_t  The type of the multigrid vectors and send buffers.
+ */
 template<typename local_scalar_t = double, typename halo_scalar_t = local_scalar_t, typename vec_scalar_t = halo_scalar_t>
 class SparseMatrix
 {

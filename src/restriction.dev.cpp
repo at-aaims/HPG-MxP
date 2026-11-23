@@ -62,6 +62,7 @@
                 A.Ac->perm);                                                                            \
     }
 
+// Below, `coarse_scalar_t` is the scalar type of vectors at the coarse grid level.
 template<unsigned int BLOCKSIZE, typename local_scalar_t, typename coarse_scalar_t, typename vec_scalar_t>
 __launch_bounds__(BLOCKSIZE)
     __global__ void kernel_restrict(local_int_t size,

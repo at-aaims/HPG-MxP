@@ -769,6 +769,8 @@ template void CopyVector(const Vector<half>& v, Vector<half>& w);
 #if defined(HPGMP_WITH_HALF) && (defined(HPGMP_WITH_CUDA) || defined(HPGMP_WITH_HIP))
 namespace {
     /// y = alpha * A * x + beta * y for a half A and a float x.
+    // TODO: can make this faster using two or four thread-blocks per row and atomic adds
+    //       across thread-blocks.
     template<typename y_type>
     __global__ void kernel_gemv_half(const local_int_t m, const local_int_t n, const float alpha,
                                      const half* const __restrict__ A, const float* const __restrict__ x,
