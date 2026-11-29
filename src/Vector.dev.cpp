@@ -181,7 +181,7 @@ void Vector<scalar_type>::scale(const scalar_type value)
         cblas_sscal(localLength_, value, (float*)vv, 1);
     }
 #else
-    const scalar_type zero = static_cast<scalar_type>(0.0);
+    const auto zero = static_cast<scalar_type>(0.0);
     if (value == zero) {
         for (int i = 0; i < localLength_; ++i)
             vv[i] = zero;
