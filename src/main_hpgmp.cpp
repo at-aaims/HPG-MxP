@@ -192,6 +192,9 @@ int main(int argc, char* argv[])
         std::cout << "Running HPG-MxP benchmark with working precision " << working_precision
                   << ",\n  inner precision " << inner_precision
                   << " and projection precision " << project_precision << "." << std::endl;
+#ifdef HPGMP_WITH_CONVECTION_DIFFUSION
+        std::cout << "  Matrix: variable-coefficient convection-diffusion." << std::endl;
+#endif
     }
 
     double t_setup{};

@@ -34,6 +34,7 @@ using std::endl;
 #include "hpgmp.hpp"
 #endif
 #include <cassert>
+#include <cmath>
 
 #include "GenerateNonsymProblem_v1_ref.hpp"
 
@@ -145,6 +146,12 @@ void GenerateNonsymProblem_v1_ref(DeviceCtx* const dctx, SparseMatrix_type& A, V
     A.rowHash = new local_int_t[localNumberOfRows];
 #endif
 
+#ifdef HPGMP_WITH_CONVECTION_DIFFUSION
+    // Coefficient growth across the domain and convection speed in x, from the original HPGMP generator
+    const double beta       = 1.0;
+    const double convection = 10.0;
+#endif
+
     local_int_t localNumberOfNonzeros = 0;
     //printf( "A=[\n" );
     // TODO:  This triply nested loop could be flattened or use nested parallelism
@@ -178,6 +185,10 @@ void GenerateNonsymProblem_v1_ref(DeviceCtx* const dctx, SparseMatrix_type& A, V
                 matrix_scalar_type* currentValuePointer = matrixValues[currentLocalRow]; // Pointer to current value in current row
                 double bi                               = 0.0;
                 global_int_t* currentIndexPointerG      = mtxIndG[currentLocalRow]; // Pointer to current index in current row
+#ifdef HPGMP_WITH_CONVECTION_DIFFUSION
+                const double beta_i = std::sqrt(1.0 + beta * gix / (gnx - 1.0)) * std::sqrt(1.0 + beta * giy / (gny - 1.0)) *
+                                      std::sqrt(1.0 + beta * giz / (gnz - 1.0));
+#endif
                 for (int sz = -1; sz <= 1; sz++) {
                     if (giz + sz > -1 && giz + sz < gnz) {
                         for (int sy = -1; sy <= 1; sy++) {
@@ -185,6 +196,27 @@ void GenerateNonsymProblem_v1_ref(DeviceCtx* const dctx, SparseMatrix_type& A, V
                                 for (int sx = -1; sx <= 1; sx++) {
                                     if (gix + sx > -1 && gix + sx < gnx) {
                                         global_int_t curcol = currentGlobalRow + sz * gnx * gny + sy * gnx + sx;
+#ifdef HPGMP_WITH_CONVECTION_DIFFUSION
+                                        // Values computed in double so that low-precision matrices are rounded copies
+                                        double value = 1.0;
+                                        if (curcol == currentGlobalRow) {
+                                            matrixDiagonal[currentLocalRow] = currentValuePointer;
+                                            value                           = 26.0;
+                                        }
+                                        const double beta_j = std::sqrt(1.0 + beta * (gix + sx) / (gnx - 1.0)) *
+                                                              std::sqrt(1.0 + beta * (giy + sy) / (gny - 1.0)) *
+                                                              std::sqrt(1.0 + beta * (giz + sz) / (gnz - 1.0));
+                                        value *= beta_i * beta_j;
+                                        if (sy == 0 && sz == 0) {
+                                            if (sx == 1) {
+                                                value += convection / 2.0;
+                                            } else if (sx == -1) {
+                                                value -= convection / 2.0;
+                                            }
+                                        }
+                                        *currentValuePointer++ = static_cast<matrix_scalar_type>(value);
+                                        bi += value;
+#else
                                         if (curcol == currentGlobalRow) {
                                             matrixDiagonal[currentLocalRow] = currentValuePointer;
                                             *currentValuePointer++          = static_cast<matrix_scalar_type>(26.0);
@@ -207,6 +239,7 @@ void GenerateNonsymProblem_v1_ref(DeviceCtx* const dctx, SparseMatrix_type& A, V
                                             bi -= 1.0;
 #endif
                                         }
+#endif // HPGMP_WITH_CONVECTION_DIFFUSION
                                         *currentIndexPointerG++ = curcol;
                                         //HPGMP_fout << currentLocalRow << ", " << curcol << ", " << *(currentValuePointer-1) << "," << std::endl;
                                         //printf( "%d %d %f\n", (int)currentLocalRow, (int)curcol, (double)*(currentValuePointer-1));

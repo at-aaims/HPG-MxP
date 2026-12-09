@@ -36,6 +36,10 @@ Additionally, HPGMP-specific options of interest include:
 * `HPGMP_ENABLE_BFLOAT16` option uses bfloat16 instead of fp16 wherever half
   precision is used (`OFF` by default). Requires `HPGMP_ENABLE_HALF`.
 
+* `HPGMP_ENABLE_CONVECTION_DIFFUSION` option generates a nonsymmetric
+  variable-coefficient convection-diffusion matrix instead of the 26/-1
+  stencil (`OFF` by default). Its values are not exact in half precision.
+
 * Compile with modest debugging turned on: `-DHPGMP_DEBUG`
 
 * Compile with sparse matrix arrays allocated contiguously. This option

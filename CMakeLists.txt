@@ -37,6 +37,8 @@ option(HPGMP_ENABLE_HALF "Use half precision for the inner (low-precision) solve
 option(HPGMP_ENABLE_HALF_VECTORS
        "Use half instead of single precision for the inner solver vectors (requires HPGMP_ENABLE_HALF)" OFF)
 option(HPGMP_ENABLE_BFLOAT16 "Use bfloat16 instead of fp16 as the half-precision type (requires HPGMP_ENABLE_HALF)" OFF)
+option(HPGMP_ENABLE_CONVECTION_DIFFUSION
+       "Generate a variable-coefficient convection-diffusion matrix instead of the 26/-1 stencil" OFF)
 option(CMAKE_DEBUG "Enable CMake script debugging" OFF)
 
 if(NOT HPGMP_BUILD_REFERENCE AND NOT (HPGMP_ENABLE_HIP OR HPGMP_ENABLE_CUDA))
@@ -255,6 +257,10 @@ if(HPGMP_ENABLE_HALF)
     include(cmake/CheckHalfHost.cmake)
 elseif(HPGMP_ENABLE_HALF_VECTORS OR HPGMP_ENABLE_BFLOAT16)
     message(SEND_ERROR "HPGMP_ENABLE_HALF_VECTORS and HPGMP_ENABLE_BFLOAT16 require HPGMP_ENABLE_HALF=On!")
+endif()
+
+if(HPGMP_ENABLE_CONVECTION_DIFFUSION)
+    target_compile_definitions(hpgmp PUBLIC HPGMP_WITH_CONVECTION_DIFFUSION)
 endif()
 
 if(HPGMP_ENABLE_CONTIGUOUS_ARRAYS)
