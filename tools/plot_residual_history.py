@@ -126,10 +126,17 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None, resta
     plt.ylabel('Relative residual')
     plt.grid(True, which='major', color='#cccccc', ls='--', lw=0.5)
     # The legend sits above the plot so that it never covers a curve, in one row if it fits
-    legend_entries = len(plt.gca().get_legend_handles_labels()[1])
+    legend_labels = plt.gca().get_legend_handles_labels()[1]
+    legend_entries = len(legend_labels)
+    longest_label = 0
+    for legend_label in legend_labels:
+        longest_label = max(longest_label, len(legend_label))
     legend_columns = 2
     if legend_entries <= 3:
         legend_columns = legend_entries
+    # Labels longer than half the plot width need a single column
+    if longest_label > 24:
+        legend_columns = 1
     legend = plt.legend(loc='lower left', bbox_to_anchor=(0.0, 1.02, 1.0, 0.2), mode='expand', ncol=legend_columns,
                         borderaxespad=0.0, labelspacing=0.3, handlelength=2.0, edgecolor='#cccccc',
                         framealpha=1.0)
