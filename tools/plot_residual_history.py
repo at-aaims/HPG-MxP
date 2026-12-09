@@ -15,8 +15,9 @@ restart_pattern = re.compile(r'^(GMRES|GMRES_IR) restart: k = \d+ \((\d+)\)')
 start_pattern = re.compile(r'^GMRES Residual at the start of restart cycle = .*= (\S+)$')
 tolerance_pattern = re.compile(r'^Running GMRES_IR\(\d+\) with .*, tol = (\S+) and')
 
-def parse_validation_file(file_path):
+def parse_validation_file(file_path, restarts_only=False):
     # Relative residuals against completed iterations, for the reference GMRES and for GMRES_IR
+    # With restarts_only, only the true residuals at the start of each restart cycle are kept
     reference_iterations = []
     reference_residuals = []
     solver_iterations = []
@@ -30,7 +31,8 @@ def parse_validation_file(file_path):
             restart_match = restart_pattern.match(line)
             start_match = start_pattern.match(line)
             tolerance_match = tolerance_pattern.match(line)
-            if iteration_match:
+            is_restart_start = iteration_match and int(iteration_match.group(2)) == 0
+            if iteration_match and (is_restart_start or not restarts_only):
                 # The cycle index k is printed before the iteration counter is incremented
                 completed = int(iteration_match.group(3))
                 if int(iteration_match.group(2)) > 0:
@@ -59,12 +61,12 @@ def set_fonts(fonts):
         plt.rcParams.update({'font.family': 'serif', 'font.serif': ['cmr10'], 'mathtext.fontset': 'cm',
                              'axes.formatter.use_mathtext': True})
 
-def plot_residual_histories(labels, file_paths, output_prefix, title=None):
+def plot_residual_histories(labels, file_paths, output_prefix, title=None, restarts_only=False, max_iteration=None):
     plt.figure(figsize=(3.5, 2.6))
 
     all_histories = []
     for file_path in file_paths:
-        all_histories.append(parse_validation_file(file_path))
+        all_histories.append(parse_validation_file(file_path, restarts_only))
 
     # Exact zeros cannot be drawn on a log axis, so they get a marker on the bottom edge
     smallest_positive = 1.0
@@ -79,6 +81,9 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None):
     for history in all_histories:
         if history[3][-1] <= history[4] and history[2][-1] > last_iteration:
             last_iteration = history[2][-1]
+    # An explicit limit cuts long runs too, and their legend entry gives their final iteration count
+    if max_iteration is not None:
+        last_iteration = max_iteration
 
     zero_labelled = False
     for entry, label in enumerate(labels):
@@ -86,6 +91,8 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None):
         solver_residuals = np.array(all_histories[entry][3])
         if solver_residuals[-1] > all_histories[entry][4]:
             label = label + ' (stalled)'
+        elif solver_iterations[-1] > last_iteration:
+            label = label + f' ({solver_iterations[-1]} its.)'
         is_shown = solver_iterations <= last_iteration
         solver_iterations = solver_iterations[is_shown]
         solver_residuals = solver_residuals[is_shown]
@@ -106,7 +113,10 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None):
                          color=colors[entry], marker='v', markersize=5, label=zero_label)
 
     # The reference is drawn last so that curves converging like it do not hide it
-    reference_iterations, reference_residuals = all_histories[0][0], all_histories[0][1]
+    reference_iterations, reference_residuals = np.array(all_histories[0][0]), np.array(all_histories[0][1])
+    is_shown = reference_iterations <= last_iteration
+    reference_iterations = reference_iterations[is_shown]
+    reference_residuals = reference_residuals[is_shown]
     plt.semilogy(reference_iterations, reference_residuals, color='black', ls=(0, (2, 2)), lw=0.9,
                  label='double (reference)')
 
@@ -121,7 +131,7 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None):
     if legend_entries <= 3:
         legend_columns = legend_entries
     legend = plt.legend(loc='lower left', bbox_to_anchor=(0.0, 1.02, 1.0, 0.2), mode='expand', ncol=legend_columns,
-                        borderaxespad=0.0, labelspacing=0.3, handlelength=2.5, edgecolor='#cccccc',
+                        borderaxespad=0.0, labelspacing=0.3, handlelength=2.0, edgecolor='#cccccc',
                         framealpha=1.0)
     if title is not None:
         # The title goes above the legend, whose height depends on its number of rows
@@ -142,6 +152,10 @@ if __name__ == "__main__":
     parser.add_argument('--title', type=str, default=None, help='Title above the graph (none by default)')
     parser.add_argument('--fonts', choices=['sans', 'stix', 'cm'], default='sans',
                         help='Font family for text and math (default: sans)')
+    parser.add_argument('--restarts-only', action='store_true',
+                        help='Plot only the true residuals at the start of each restart cycle (for long runs)')
+    parser.add_argument('--max-iteration', type=int, default=None,
+                        help='Last iteration shown (default: the end of the longest converged run or the reference)')
 
     args = parser.parse_args()
     set_fonts(args.fonts)
@@ -152,4 +166,4 @@ if __name__ == "__main__":
         labels.append(label)
         file_paths.append(file_path)
 
-    plot_residual_histories(labels, file_paths, args.output_prefix, args.title)
+    plot_residual_histories(labels, file_paths, args.output_prefix, args.title, args.restarts_only, args.max_iteration)
