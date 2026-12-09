@@ -3,10 +3,12 @@ import argparse
 import numpy as np
 import matplotlib.pyplot as plt
 
-# Okabe-Ito colours, colour-blind safe
-colors = ['#0072B2', '#E69F00', '#009E73', '#D55E00', '#CC79A7', '#56B4E9']
-markers = ['o', 's', '^', 'D', '>', '<']
-plt.rcParams.update({'font.size': 8})
+# ColorBrewer colors as in the SC26 tutorial figures, with one line style and marker per configuration
+colors = ['#2c7bb6', '#e66101', '#984ea3', '#1a9641', '#d7191c', '#66c2a5']
+line_styles = ['-', '--', '-.', ':', (0, (5, 1, 1, 1, 1, 1)), (0, (1, 2))]
+markers = ['o', 's', '^', 'D', 'v', '<']
+plt.rcParams.update({'font.size': 8, 'axes.labelsize': 9, 'axes.titlesize': 10, 'xtick.labelsize': 8,
+                     'ytick.labelsize': 8, 'legend.fontsize': 8, 'savefig.dpi': 600})
 
 iteration_pattern = re.compile(r'^(GMRES|GMRES_IR) Iteration = (\d+) \((\d+)\).*= (\S+)$')
 restart_pattern = re.compile(r'^(GMRES|GMRES_IR) restart: k = \d+ \((\d+)\)')
@@ -44,8 +46,16 @@ def parse_validation_file(file_path):
                 reference_residuals.append(float(start_match.group(1)))
     return reference_iterations, reference_residuals, solver_iterations, solver_residuals
 
-def plot_residual_histories(labels, file_paths, output_prefix):
-    plt.figure(figsize=(3.5, 2.4))
+def set_fonts(fonts):
+    # sans keeps the matplotlib default, stix and cm match serif paper fonts in text and math
+    if fonts == 'stix':
+        plt.rcParams.update({'font.family': 'STIXGeneral', 'mathtext.fontset': 'stix'})
+    elif fonts == 'cm':
+        plt.rcParams.update({'font.family': 'serif', 'font.serif': ['cmr10'], 'mathtext.fontset': 'cm',
+                             'axes.formatter.use_mathtext': True})
+
+def plot_residual_histories(labels, file_paths, output_prefix, title=None):
+    plt.figure(figsize=(3.5, 2.6))
 
     all_histories = []
     for file_path in file_paths:
@@ -59,16 +69,18 @@ def plot_residual_histories(labels, file_paths, output_prefix):
                 smallest_positive = residual
     zero_level = 10.0 ** (np.floor(np.log10(smallest_positive)) - 1)
 
-    reference_iterations, reference_residuals = all_histories[0][0], all_histories[0][1]
-    plt.semilogy(reference_iterations, reference_residuals, color='black', ls='--', label='double (reference)')
-
     zero_labelled = False
     for entry, label in enumerate(labels):
         solver_iterations = np.array(all_histories[entry][2])
         solver_residuals = np.array(all_histories[entry][3])
         is_zero = solver_residuals == 0.0
+        # Hollow markers keep overlapping curves visible, and long runs space them along the curve to avoid crowding
+        mark_every = None
+        if np.sum(~is_zero) > 40:
+            mark_every = 0.04
         plt.semilogy(solver_iterations[~is_zero], solver_residuals[~is_zero], color=colors[entry],
-                     marker=markers[entry], markersize=3, label=label)
+                     ls=line_styles[entry], lw=1.2, marker=markers[entry], markersize=4, markevery=mark_every,
+                     markerfacecolor='none', markeredgewidth=0.8, label=label)
         if np.any(is_zero):
             zero_label = None
             if not zero_labelled:
@@ -77,13 +89,30 @@ def plot_residual_histories(labels, file_paths, output_prefix):
             plt.semilogy(solver_iterations[is_zero], np.full(np.sum(is_zero), zero_level), ls='none',
                          color=colors[entry], marker='v', markersize=5, label=zero_label)
 
-    plt.ylim(bottom=zero_level / 2)
+    # The reference is drawn last so that curves converging like it do not hide it
+    reference_iterations, reference_residuals = all_histories[0][0], all_histories[0][1]
+    plt.semilogy(reference_iterations, reference_residuals, color='black', ls=(0, (2, 2)), lw=0.9,
+                 label='double (reference)')
+
+    if zero_labelled:
+        plt.ylim(bottom=zero_level / 2)
     plt.xlabel('Iterations')
     plt.ylabel('Relative residual')
-    plt.grid(True, which='major', alpha=0.3)
-    plt.legend(fontsize='small', labelspacing=0.3)
+    plt.grid(True, which='major', color='#cccccc', ls='--', lw=0.5)
+    # The legend sits above the plot so that it never covers a curve, in one row if it fits
+    legend_entries = len(plt.gca().get_legend_handles_labels()[1])
+    legend_columns = 2
+    if legend_entries <= 3:
+        legend_columns = legend_entries
+    legend = plt.legend(loc='lower left', bbox_to_anchor=(0.0, 1.02, 1.0, 0.2), mode='expand', ncol=legend_columns,
+                        borderaxespad=0.0, labelspacing=0.3, handlelength=2.5, edgecolor='#cccccc',
+                        framealpha=1.0)
+    if title is not None:
+        # The title goes above the legend, whose height depends on its number of rows
+        legend_rows = int(np.ceil(legend_entries / legend_columns))
+        plt.title(title, pad=8 + 12 * legend_rows)
 
-    plt.savefig(output_prefix + ".png", dpi=300, bbox_inches="tight")
+    plt.savefig(output_prefix + ".png", bbox_inches="tight")
     plt.savefig(output_prefix + ".pdf", bbox_inches="tight")
     plt.close()
 
@@ -94,8 +123,12 @@ if __name__ == "__main__":
     parser.add_argument('output_prefix', type=str, help='Path to the output graph files, without extension')
     parser.add_argument('-i', '--input', nargs=2, action='append', required=True, metavar=('LABEL', 'FILE'),
                         help='Label and validation log of one configuration (repeat for each)')
+    parser.add_argument('--title', type=str, default=None, help='Title above the graph (none by default)')
+    parser.add_argument('--fonts', choices=['sans', 'stix', 'cm'], default='sans',
+                        help='Font family for text and math (default: sans)')
 
     args = parser.parse_args()
+    set_fonts(args.fonts)
 
     labels = []
     file_paths = []
@@ -103,4 +136,4 @@ if __name__ == "__main__":
         labels.append(label)
         file_paths.append(file_path)
 
-    plot_residual_histories(labels, file_paths, args.output_prefix)
+    plot_residual_histories(labels, file_paths, args.output_prefix, args.title)
