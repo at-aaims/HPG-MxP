@@ -198,7 +198,7 @@ void GenerateNonsymProblem_v1_ref(DeviceCtx* const dctx, SparseMatrix_type& A, V
                                         global_int_t curcol = currentGlobalRow + sz * gnx * gny + sy * gnx + sx;
 #ifdef HPGMP_WITH_CONVECTION_DIFFUSION
                                         // Values computed in double so that low-precision matrices are rounded copies
-                                        double value = 1.0;
+                                        double value = -1.0;
                                         if (curcol == currentGlobalRow) {
                                             matrixDiagonal[currentLocalRow] = currentValuePointer;
                                             value                           = 26.0;
