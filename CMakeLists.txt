@@ -39,6 +39,8 @@ option(HPGMP_ENABLE_HALF_VECTORS
 option(HPGMP_ENABLE_BFLOAT16 "Use bfloat16 instead of fp16 as the half-precision type (requires HPGMP_ENABLE_HALF)" OFF)
 option(HPGMP_ENABLE_CONVECTION_DIFFUSION
        "Generate a variable-coefficient convection-diffusion matrix instead of the 26/-1 stencil" OFF)
+option(HPGMP_ENABLE_UPDATE_X_IN_HIGH
+       "Compute the GMRES-IR solution update in working precision instead of the inner precision" OFF)
 option(CMAKE_DEBUG "Enable CMake script debugging" OFF)
 
 if(NOT HPGMP_BUILD_REFERENCE AND NOT (HPGMP_ENABLE_HIP OR HPGMP_ENABLE_CUDA))
@@ -261,6 +263,10 @@ endif()
 
 if(HPGMP_ENABLE_CONVECTION_DIFFUSION)
     target_compile_definitions(hpgmp PUBLIC HPGMP_WITH_CONVECTION_DIFFUSION)
+endif()
+
+if(HPGMP_ENABLE_UPDATE_X_IN_HIGH)
+    target_compile_definitions(hpgmp PUBLIC HPGMRES_IR_UPDATE_X_IN_HIGH)
 endif()
 
 if(HPGMP_ENABLE_CONTIGUOUS_ARRAYS)

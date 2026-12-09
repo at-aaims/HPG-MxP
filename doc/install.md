@@ -40,6 +40,11 @@ Additionally, HPGMP-specific options of interest include:
   variable-coefficient convection-diffusion matrix instead of the 26/-1
   stencil (`OFF` by default). Its values are not exact in half precision.
 
+* `HPGMP_ENABLE_UPDATE_X_IN_HIGH` option computes the correction and the
+  solution update of GMRES-IR in working precision, as in the original
+  benchmark paper (`OFF` by default). With `HPGMP_ENABLE_HALF_VECTORS` and
+  fp16, GMRES-IR needs it to converge.
+
 * Compile with modest debugging turned on: `-DHPGMP_DEBUG`
 
 * Compile with sparse matrix arrays allocated contiguously. This option
