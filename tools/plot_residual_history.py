@@ -13,6 +13,7 @@ plt.rcParams.update({'font.size': 8, 'axes.labelsize': 9, 'axes.titlesize': 10, 
 iteration_pattern = re.compile(r'^(GMRES|GMRES_IR) Iteration = (\d+) \((\d+)\).*= (\S+)$')
 restart_pattern = re.compile(r'^(GMRES|GMRES_IR) restart: k = \d+ \((\d+)\)')
 start_pattern = re.compile(r'^GMRES Residual at the start of restart cycle = .*= (\S+)$')
+tolerance_pattern = re.compile(r'^Running GMRES_IR\(\d+\) with .*, tol = (\S+) and')
 
 def parse_validation_file(file_path):
     # Relative residuals against completed iterations, for the reference GMRES and for GMRES_IR
@@ -20,6 +21,7 @@ def parse_validation_file(file_path):
     reference_residuals = []
     solver_iterations = []
     solver_residuals = []
+    tolerance = 0.0
     completed = 0
     with open(file_path) as file:
         for line in file:
@@ -27,6 +29,7 @@ def parse_validation_file(file_path):
             iteration_match = iteration_pattern.match(line)
             restart_match = restart_pattern.match(line)
             start_match = start_pattern.match(line)
+            tolerance_match = tolerance_pattern.match(line)
             if iteration_match:
                 # The cycle index k is printed before the iteration counter is incremented
                 completed = int(iteration_match.group(3))
@@ -44,7 +47,9 @@ def parse_validation_file(file_path):
                 # The reference GMRES prints no iteration-0 line, so its true residual comes from here
                 reference_iterations.append(completed)
                 reference_residuals.append(float(start_match.group(1)))
-    return reference_iterations, reference_residuals, solver_iterations, solver_residuals
+            elif tolerance_match:
+                tolerance = float(tolerance_match.group(1))
+    return reference_iterations, reference_residuals, solver_iterations, solver_residuals, tolerance
 
 def set_fonts(fonts):
     # sans keeps the matplotlib default, stix and cm match serif paper fonts in text and math
@@ -69,10 +74,21 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None):
                 smallest_positive = residual
     zero_level = 10.0 ** (np.floor(np.log10(smallest_positive)) - 1)
 
+    # Runs that stall would stretch the axis, so all curves end with the longest converged run or the reference
+    last_iteration = all_histories[0][0][-1]
+    for history in all_histories:
+        if history[3][-1] <= history[4] and history[2][-1] > last_iteration:
+            last_iteration = history[2][-1]
+
     zero_labelled = False
     for entry, label in enumerate(labels):
         solver_iterations = np.array(all_histories[entry][2])
         solver_residuals = np.array(all_histories[entry][3])
+        if solver_residuals[-1] > all_histories[entry][4]:
+            label = label + ' (stalled)'
+        is_shown = solver_iterations <= last_iteration
+        solver_iterations = solver_iterations[is_shown]
+        solver_residuals = solver_residuals[is_shown]
         is_zero = solver_residuals == 0.0
         # Hollow markers keep overlapping curves visible, and long runs space them along the curve to avoid crowding
         mark_every = None
