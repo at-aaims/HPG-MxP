@@ -4,9 +4,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # ColorBrewer colors as in the SC26 tutorial figures, with one line style and marker per configuration
-colors = ['#2c7bb6', '#e66101', '#984ea3', '#1a9641', '#d7191c', '#66c2a5']
-line_styles = ['-', '--', '-.', ':', (0, (5, 1, 1, 1, 1, 1)), (0, (1, 2))]
-markers = ['o', 's', '^', 'D', 'v', '<']
+colors = ['#2c7bb6', '#e66101', '#984ea3', '#1a9641', '#d7191c', '#66c2a5', '#a6611a', '#e7298a']
+line_styles = ['-', '--', '-.', ':', (0, (5, 1, 1, 1, 1, 1)), (0, (1, 2)), (0, (3, 1, 1, 1)), (0, (5, 2))]
+markers = ['o', 's', '^', 'D', 'v', '<', '>', 'p']
 plt.rcParams.update({'font.size': 8, 'axes.labelsize': 9, 'axes.titlesize': 10, 'xtick.labelsize': 8,
                      'ytick.labelsize': 8, 'legend.fontsize': 8, 'savefig.dpi': 600})
 
@@ -61,8 +61,13 @@ def set_fonts(fonts):
         plt.rcParams.update({'font.family': 'serif', 'font.serif': ['cmr10'], 'mathtext.fontset': 'cm',
                              'axes.formatter.use_mathtext': True})
 
-def plot_residual_histories(labels, file_paths, output_prefix, title=None, restarts_only=False, max_iteration=None):
+def plot_residual_histories(labels, file_paths, output_prefix, title=None, restarts_only=False, max_iteration=None,
+                            color_indices=None):
     plt.figure(figsize=(3.5, 2.6))
+
+    # Fixed indices keep the color, line style and marker of a configuration the same in every figure
+    if color_indices is None:
+        color_indices = list(range(len(labels)))
 
     all_histories = []
     for file_path in file_paths:
@@ -101,8 +106,9 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None, resta
         mark_every = None
         if np.sum(~is_zero) > 40:
             mark_every = 0.04
-        plt.semilogy(solver_iterations[~is_zero], solver_residuals[~is_zero], color=colors[entry],
-                     ls=line_styles[entry], lw=1.2, marker=markers[entry], markersize=4, markevery=mark_every,
+        style = color_indices[entry]
+        plt.semilogy(solver_iterations[~is_zero], solver_residuals[~is_zero], color=colors[style],
+                     ls=line_styles[style], lw=1.2, marker=markers[style], markersize=4, markevery=mark_every,
                      markerfacecolor='none', markeredgewidth=0.8, label=label)
         if np.any(is_zero):
             zero_label = None
@@ -110,7 +116,7 @@ def plot_residual_histories(labels, file_paths, output_prefix, title=None, resta
                 zero_label = 'exact zero'
                 zero_labelled = True
             plt.semilogy(solver_iterations[is_zero], np.full(np.sum(is_zero), zero_level), ls='none',
-                         color=colors[entry], marker='v', markersize=5, label=zero_label)
+                         color=colors[style], marker='v', markersize=5, label=zero_label)
 
     # The reference is drawn last so that curves converging like it do not hide it
     reference_iterations, reference_residuals = np.array(all_histories[0][0]), np.array(all_histories[0][1])
