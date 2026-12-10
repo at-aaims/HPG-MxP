@@ -41,6 +41,10 @@ option(HPGMP_ENABLE_CONVECTION_DIFFUSION
        "Generate a variable-coefficient convection-diffusion matrix instead of the 26/-1 stencil" OFF)
 option(HPGMP_ENABLE_UPDATE_X_IN_HIGH
        "Compute the GMRES-IR solution update in working precision instead of the inner precision" OFF)
+option(HPGMP_ENABLE_HALF_BASIS
+       "Emulate a half-precision Krylov basis in GMRES-IR by rounding each new basis vector on store" OFF)
+option(HPGMP_ENABLE_HALF_BASIS_ROUND_UPDATE
+       "Also round the orthogonalized vector to half after each column update (requires HPGMP_ENABLE_HALF_BASIS)" OFF)
 option(CMAKE_DEBUG "Enable CMake script debugging" OFF)
 
 if(NOT HPGMP_BUILD_REFERENCE AND NOT (HPGMP_ENABLE_HIP OR HPGMP_ENABLE_CUDA))
@@ -267,6 +271,23 @@ endif()
 
 if(HPGMP_ENABLE_UPDATE_X_IN_HIGH)
     target_compile_definitions(hpgmp PUBLIC HPGMRES_IR_UPDATE_X_IN_HIGH)
+endif()
+
+if(HPGMP_ENABLE_HALF_BASIS)
+    if(NOT HPGMP_ENABLE_HALF OR HPGMP_ENABLE_HALF_VECTORS)
+        message(SEND_ERROR "HPGMP_ENABLE_HALF_BASIS requires HPGMP_ENABLE_HALF=On and HPGMP_ENABLE_HALF_VECTORS=Off!")
+    endif()
+    if(HPGMP_ENABLE_HIP OR HPGMP_ENABLE_CUDA)
+        message(SEND_ERROR "HPGMP_ENABLE_HALF_BASIS rounds the basis on the host and is only supported in CPU builds!")
+    endif()
+    target_compile_definitions(hpgmp PUBLIC HPGMP_WITH_HALF_BASIS)
+endif()
+
+if(HPGMP_ENABLE_HALF_BASIS_ROUND_UPDATE)
+    if(NOT HPGMP_ENABLE_HALF_BASIS)
+        message(SEND_ERROR "HPGMP_ENABLE_HALF_BASIS_ROUND_UPDATE requires HPGMP_ENABLE_HALF_BASIS=On!")
+    endif()
+    target_compile_definitions(hpgmp PUBLIC HPGMP_WITH_HALF_BASIS_ROUND_UPDATE)
 endif()
 
 if(HPGMP_ENABLE_CONTIGUOUS_ARRAYS)

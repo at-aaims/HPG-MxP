@@ -241,6 +241,12 @@ int GMRES_IR(const SparseMatrix_type& A, const SparseMatrix_type2& A_lo,
         // > Copy r as the initial basis vector (lower precision)
         auto Qj = Q.get_vector(0);
         CopyVector(r_hi, Qj);
+#ifdef HPGMP_WITH_HALF_BASIS
+        // Emulate a half-precision Krylov basis by rounding the new basis vector on store.
+        for (local_int_t row = 0; row < nrow; row++) {
+            Qj.values()[row] = static_cast<scalar_type2>(static_cast<half>(Qj.values()[row]));
+        }
+#endif
         ctrs.vecupd.add_memory_traffic<scalar_type>(2 * A.totalNumberOfRows);
 
         // do forward GS instead of symmetric GS
@@ -332,7 +338,19 @@ int GMRES_IR(const SparseMatrix_type& A, const SparseMatrix_type2& A_lo,
                 ctrs.ortho.add_memory_traffic<project_type>(k);
                 // Subtract components along previous vectors to orthogonalize: q(k+1) = q(k+1) - Q(1:k)*h
                 START_T();
+#ifdef HPGMP_WITH_HALF_BASIS_ROUND_UPDATE
+                // Emulate a half-precision working vector by rounding it after each column update.
+                for (local_int_t column = 0; column < k; column++) {
+                    const project_type h_column = h.values()[column];
+                    for (local_int_t row = 0; row < nrow; row++) {
+                        const scalar_type2 P_entry = P.values()[row + column * nrow];
+                        Qk.values()[row] =
+                            static_cast<scalar_type2>(static_cast<half>(Qk.values()[row] - P_entry * h_column));
+                    }
+                }
+#else
                 ComputeGEMV(nrow, k, -one, P, h, one, Qk, A.isGemvOptimized);
+#endif
                 STOP_T(t2);
                 t1_comp += h.time1;
                 t1_comm += h.time2;
@@ -355,7 +373,19 @@ int GMRES_IR(const SparseMatrix_type& A, const SparseMatrix_type2& A_lo,
 
                 // q(k+1) = q(k+1) - Q(1:k)*h
                 START_T();
+#ifdef HPGMP_WITH_HALF_BASIS_ROUND_UPDATE
+                // Emulate a half-precision working vector by rounding it after each column update.
+                for (local_int_t column = 0; column < k; column++) {
+                    const project_type h_column = h.values()[column];
+                    for (local_int_t row = 0; row < nrow; row++) {
+                        const scalar_type2 P_entry = P.values()[row + column * nrow];
+                        Qk.values()[row] =
+                            static_cast<scalar_type2>(static_cast<half>(Qk.values()[row] - P_entry * h_column));
+                    }
+                }
+#else
                 ComputeGEMV(nrow, k, -one, P, h, one, Qk, A.isGemvOptimized);
+#endif
                 STOP_T(t2);
                 t1_comp += h.time1;
                 t1_comm += h.time2;
@@ -383,6 +413,12 @@ int GMRES_IR(const SparseMatrix_type& A, const SparseMatrix_type2& A_lo,
             START_T();
             Qk.scale(static_cast<scalar_type2>(one_pr / beta));
             STOP_T(t11);
+#ifdef HPGMP_WITH_HALF_BASIS
+            // Emulate a half-precision Krylov basis by rounding the new basis vector on store.
+            for (local_int_t row = 0; row < nrow; row++) {
+                Qk.values()[row] = static_cast<scalar_type2>(static_cast<half>(Qk.values()[row]));
+            }
+#endif
             ctrs.vecupd.add_memory_traffic<scalar_type2>(2 * A.totalNumberOfRows);
             flops_orth += (Nrow);
 
