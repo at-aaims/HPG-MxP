@@ -90,8 +90,8 @@ int GMRES_IR(const SparseMatrix_type& A, const SparseMatrix_type2& A_lo,
     const global_int_t ione  = 1;
     const global_int_t itwo  = 2;
     const global_int_t ifour = 4;
-    const scalar_type2 one   = static_cast<scalar_type2>(1.0);
-    const scalar_type2 zero  = static_cast<scalar_type2>(0.0);
+    const auto one           = static_cast<scalar_type2>(1.0);
+    const auto zero          = static_cast<scalar_type2>(0.0);
     const project_type one_pr(1.0);
     const project_type two_pr(2.0);
     const project_type zero_pr(0.0);
